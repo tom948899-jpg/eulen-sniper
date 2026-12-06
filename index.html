@@ -216,7 +216,7 @@ table, th, td { background:transparent; border-color:#1c1c1c; color:#fff; }
 <div class="st"><div><span class="pill " id="run" title="Technik-Check: HINWEIS (2026-12-06 17:51 UTC)">Bot läuft</span>
 <div style="margin-top:3px">aktualisiert <span id="age" data-t="2026-12-06T19:30:34.378757+00:00">06.12.2026, 20:30 Uhr</span></div></div>
 <button class="thm" id="thm" type="button" aria-label="Hell/Dunkel umschalten" title="Ansicht umschalten">🌓</button></div></div>
-<div class='card live-term' id='live'><div id='live-root' data-src='live.json' data-t='1796586169.6817377'></div><noscript><div class='fomo-ns'>Ohne JavaScript siehst du hier nur den Stand vom letzten Aufbau. Eulen Sniper −20,76 $, 0 offen · 06.12.2026, 20:42:49. Nur Spielgeld.</div></noscript></div><style>
+<div class='card live-term' id='live'><div id='live-root' data-src='live.json' data-t='1796585435.2825491'></div><noscript><div class='fomo-ns'>Ohne JavaScript siehst du hier nur den Stand vom letzten Aufbau. Eulen Sniper −20,76 $, 0 offen · 06.12.2026, 20:30:35. Nur Spielgeld.</div></noscript></div><style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 .live-term{background:#000;border:1px solid #1a1a1a;box-shadow:none;padding:18px 16px 22px;border-radius:18px;color:#fff;
   font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;letter-spacing:-0.01em}
@@ -360,6 +360,18 @@ table, th, td { background:transparent; border-color:#1c1c1c; color:#fff; }
     if(sh.real) h+=row(sh.real,true,false);
     return h+'</div>';
   }
+  function rankHtml(d){
+    var rk=d.shadows&&d.shadows.ranking; if(!rk||!rk.rows||!rk.rows.length)return '';
+    var h='<div class="fomo-vs"><h4>Ranking: beste Strategie</h4><div class="sub">Rückrechnung mit Kosten &amp; Stress (Slippage ×2, Gebühren) · Stand '+esc(rk.updated_berlin||'–')+' · '+esc(String(rk.span_h||'–'))+' h Kandidaten-Log · nur Simulation</div>';
+    rk.rows.forEach(function(r,i){
+      h+='<div class="r'+(i===0&&r.pnl>0?' me':'')+'"><div class="n">'+(i+1)+'. '+esc(r.label)+'<small>'+esc(r.kind)+' · '+esc(r.rel)+'</small></div>'
+        +'<div class="v '+cls(r.pnl)+'">'+signed(r.pnl,0)+'</div>'
+        +'<div class="m">'+r.n+' Trades · '+Math.round(r.win)+' % Gewinn</div>'
+        +'<div class="m">Rückgang '+usd(r.dd||0,0)+'</div></div>';
+    });
+    if(rk.live) h+='<div class="sub" style="margin-top:8px">Echt-Ausführung: '+(rk.live.live_enabled?'AN':'AUS (nur Trockenlauf)')+' · Kill-Switch '+(rk.live.killed?'AKTIV':'bereit')+' · max '+rk.live.limits.max_position+' $ je Trade, Tagesverlust-Limit '+rk.live.limits.daily_loss+' $</div>';
+    return h+'</div>';
+  }
   function render(d){
     if(!root)return;
     var sn=d.sniper||{}, sess=d.session||{};
@@ -388,7 +400,7 @@ table, th, td { background:transparent; border-color:#1c1c1c; color:#fff; }
     });
     html+='</div>';
     html+=feedHtml(d);
-    html+=vsHtml(d);
+    html+=vsHtml(d)+rankHtml(d);
     var pos=d.positions||[];
     if(pos.length){
       html+='<div class="fomo-tabs"><button class="fomo-tab'+(tab==='feed'?' on':'')+'" data-t="feed">Agenten</button>'
