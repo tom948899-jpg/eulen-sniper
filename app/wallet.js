@@ -32,6 +32,7 @@ function eurText(sol){
   return 'ca. '+(v*solEur).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €, 1 SOL = '+solEur.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €'
 }
 function refreshEurLabels(){
+  if(typeof document.querySelectorAll!=='function')return
   document.querySelectorAll('[data-eur]').forEach(el=>{
     const input=document.getElementById(el.dataset.eur)
     el.textContent=input?eurText(input.value):''
@@ -53,6 +54,7 @@ async function loadSolEur(){
       if(Number.isFinite(v)&&v>1&&v<100000){
         solEur=v;solEurAt=Date.now()
         if(usesDefaultEur())settings.amount=defaultSol()
+        if(typeof document.querySelectorAll!=='function'){refreshEurLabels();return solEur}
         document.querySelectorAll('input#amount').forEach(input=>{
           if(usesDefaultEur()&&input.dataset.touched!=='1')input.value=settings.amount
         })
