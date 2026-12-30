@@ -193,7 +193,7 @@ function drawCandles(t){
   const ok=cs.filter(c=>!spikes.has(c[0]))
   let lo=Math.min(...ok.map(c=>c[3]),...levels),hi=Math.max(...ok.map(c=>c[2]),...levels)
   const span=(hi-lo)||hi*.1||1
-  lo=Math.max(0,lo-span*.1);hi+=span*.2
+  lo=Math.max(0,lo-span*.2);hi+=span*.2
   const X=i=>padL+i*step+step/2
   const Y=p=>padT+ph*(1-(p-lo)/(hi-lo))
   chartState={t,cs,step,W,Hh,padL,padR,spikes}
@@ -245,16 +245,7 @@ function drawCandles(t){
     if(t.partial)diamond(g,X(idx(t.partial.t)),Y(t.partial.price))
     if(exitShown>0)marker(g,X(iOut),Y(exitShown),'down',t.open?'#c3b2ff':t.pnl>=0?'#63f5bc':'#ff899d',t.open?'OFFEN':t.pnl>=0?'EXIT +':'EXIT −')
   }
-  paint(1)  // sofort fertig zeichnen, damit der Chart auch ohne Animationsframes sichtbar ist
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
-  const start=performance.now()
-  const frame=now=>{
-    if(chartState?.t!==t)return
-    const p=Math.min(1,(now-start)/650)
-    paint(1-Math.pow(1-p,3))
-    if(p<1)requestAnimationFrame(frame)
-  }
-  requestAnimationFrame(frame)
+  paint(1)
 }
 function axisPrice(p){
   if(!(p>0))return ''
@@ -278,7 +269,9 @@ function marker(g,x,y,dir,color,label){
   g.beginPath();g.moveTo(x,by-s*6);g.lineTo(x-6,by+s*5);g.lineTo(x+6,by+s*5);g.closePath();g.fill()
   g.restore()
   g.save();g.font='bold 9px Inter,-apple-system,sans-serif';g.textAlign='center';g.textBaseline='middle'
-  const ly=by+s*15
+  let ly=by+s*15
+  if(ly>chartState.Hh-chartState.padB-30)ly=by-s*15
+  if(ly<chartState.padT-14)ly=by-s*15
   const w=g.measureText(label).width+10
   const lx=Math.max(w/2+2,Math.min(chartState.W-chartState.padR-w/2-2,x))
   g.fillStyle=color;roundRect(g,lx-w/2,ly-7,w,14,7);g.fill()

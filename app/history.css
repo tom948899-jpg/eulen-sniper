@@ -103,3 +103,14 @@ nav button{font-size:11.5px}
 }
 @keyframes glow{50%{box-shadow:0 0 0 1px #ffd27a55,0 0 54px #ffc85a4a,0 18px 40px #0007,inset 0 1px #ffffff1f}}
 @media(max-width:370px){.hgrid{grid-template-columns:1fr}.hl{flex-basis:82%}}
+
+/* Politur: Highlights frueher sichtbar, kompaktere Kopfkarte */
+.hstats{padding:14px 16px}
+.hgrid{margin:8px 0 10px}
+.hbig{padding:10px 12px}
+.v2hint{padding:7px 12px}
+.hsec{margin:16px 0 8px}
+.hl{padding:12px 14px 11px}
+.mini{height:70px;margin:6px 0 4px}
+.hl-pct{font-size:32px}.hl-top .hl-pct{font-size:38px}
+#history .tabs{margin:8px 0 12px}
