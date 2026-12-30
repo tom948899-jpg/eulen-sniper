@@ -12,14 +12,14 @@ const programs=['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA','TokenzQdBNbLqP5VE
 function stored(key,fallback){
   try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}
 }
-// Standard-Einsatz 30.12.2026 (Tom): etwa 40 EUR statt 0,05 SOL. Der SOL-Betrag wird live aus dem
+// Standard-Einsatz 30.12.2026 (Tom): etwa 40 € statt 0,05 SOL. Der SOL-Betrag wird live aus dem
 // SOL/EUR-Kurs berechnet, bis Tom selbst einen Betrag speichert (settings.customAmount).
 const DEFAULT_EUR=40
 const FALLBACK_SOL_EUR=55
 let solEur=null,solEurAt=0
 let settings=stored('eulen-settings',{amount:.05,slip:3,rpc:''})
 if(!settings||typeof settings!=='object')settings={amount:.05,slip:3,rpc:''}
-const usesDefaultEur=()=>!settings.customAmount
+const usesDefaultEur=()=>!settings.customAmount&&(settings.amount==null||Number(settings.amount)===0.05||settings.eurDefault===true)
 const defaultSol=()=>{
   const price=solEur||FALLBACK_SOL_EUR
   return (Math.round(DEFAULT_EUR/price*10000)/10000).toFixed(4)
@@ -28,8 +28,8 @@ if(usesDefaultEur())settings.amount=defaultSol()
 function eurText(sol){
   const v=Number(String(sol).trim().replace(',','.'))
   if(!Number.isFinite(v)||v<=0)return ''
-  if(!solEur)return 'EUR-Wert wird geladen'
-  return 'ca. '+(v*solEur).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' EUR, 1 SOL = '+solEur.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' EUR'
+  if(!solEur)return '€-Wert wird geladen'
+  return 'ca. '+(v*solEur).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €, 1 SOL = '+solEur.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €'
 }
 function refreshEurLabels(){
   document.querySelectorAll('[data-eur]').forEach(el=>{
@@ -37,7 +37,7 @@ function refreshEurLabels(){
     el.textContent=input?eurText(input.value):''
   })
   document.querySelectorAll('[data-default-eur]').forEach(el=>{
-    el.textContent=usesDefaultEur()?'Standard: etwa '+DEFAULT_EUR+' EUR pro Kauf'+(solEur?' ('+defaultSol().replace('.',',')+' SOL)':''):''
+    el.textContent=usesDefaultEur()?'Standard: etwa '+DEFAULT_EUR+' € pro Kauf'+(solEur?' ('+defaultSol().replace('.',',')+' SOL)':''):''
   })
 }
 async function loadSolEur(){
@@ -172,6 +172,7 @@ function reset(){
 const providers=()=>({Phantom:window.phantom?.solana||window.solana,Solflare:window.solflare})
 function preferences(){
   return `<label>Standard-Einsatz in SOL<input id="amount" inputmode="decimal" value="${esc(settings.amount)}"></label>
+  <small data-eur="amount">${esc(eurText(settings.amount))}</small><small data-default-eur></small>
   <label>Slippage<select id="slip">${[1,3,5,10].map(n=>`<option value="${n}" ${n===settings.slip?'selected':''}>${n} %</option>`).join('')}</select></label>`
 }
 function walletView(){
@@ -196,11 +197,17 @@ function walletView(){
       walletView()
     }catch(e){$('walletMsg').textContent=e.message}
   })
+  const amountInput=$('amount')
+  if(amountInput)amountInput.oninput=()=>{amountInput.dataset.touched='1';refreshEurLabels()}
+  refreshEurLabels()
+  loadSolEur()
   $('save').onclick=()=>{
     try{
       const url=$('rpc').value.trim()
       if(url&&new URL(url).protocol!=='https:')throw Error('HTTPS erforderlich')
-      const next={amount:unitsRaw(lamports($('amount').value)),slip:+$('slip').value,rpc:url}
+      const amount=unitsRaw(lamports($('amount').value))
+      const custom=usesDefaultEur()?$('amount').dataset.touched==='1'&&Number(amount)!==Number(defaultSol()):true
+      const next={amount,slip:+$('slip').value,rpc:url,customAmount:custom,eurDefault:!custom}
       localStorage.setItem('eulen-settings',JSON.stringify(next))
       settings=next
       $('saved').textContent='Gespeichert'
@@ -276,10 +283,11 @@ async function openCoin(s,focusBuy=false){
   <p class="warning">Stop und TP sind Hinweise. Keine automatischen Verkäufe.</p>
   <h3 id="orderTitle">Kaufen</h3>
   ${address?`<div id="orderSettings"><label>Einsatz in SOL<input id="amount" inputmode="decimal" value="${esc(settings.amount)}"></label>
+  <small data-eur="amount">${esc(eurText(settings.amount))}</small><small data-default-eur></small>
   <input type="hidden" id="slip" value="${esc(settings.slip)}">
   <small>Slippage</small><div class="row choices">${[1,3,5,10].map(n=>`<button data-slip="${n}" aria-pressed="${n===settings.slip}">${n} %</button>`).join('')}</div>
   <small>Schnellwahl · SOL</small>
-  <div class="row choices">${['0.02','0.05','0.1','0.25'].map(v=>`<button data-sol="${v}">${v.replace('.',',')}</button>`).join('')}</div></div>
+  <div class="row choices">${[...new Set([defaultSol(),'0.05','0.1','0.25'])].map(v=>`<button data-sol="${v}">${v.replace('.',',')}</button>`).join('')}</div></div>
   <button class="buy" data-mode="buy" disabled>Kaufen · Quote prüfen</button>
   <h3>Verkaufen</h3><small id="balance">Lade Bestand …</small>
   <div class="row choices"><button class="sell" data-mode="half" disabled>50 % verkaufen</button><button class="sell" data-mode="all" disabled>100 % verkaufen</button></div>
@@ -294,14 +302,16 @@ async function openCoin(s,focusBuy=false){
   const buttons=[...$('detail').querySelectorAll('[data-mode]')]
   function invalidate(){version++;$('result').replaceChildren()}
   if(address){
-    $('orderSettings').oninput=invalidate
+    $('orderSettings').oninput=e=>{if(e.target?.id==='amount')e.target.dataset.touched='1';refreshEurLabels();invalidate()}
     const slips=$('detail').querySelectorAll('[data-slip]')
     slips.forEach(b=>b.onclick=()=>{
       $('slip').value=b.dataset.slip
       slips.forEach(el=>el.setAttribute('aria-pressed',el===b))
       invalidate()
     })
-    $('detail').querySelectorAll('[data-sol]').forEach(b=>b.onclick=()=>{$('amount').value=b.dataset.sol;invalidate()})
+    $('detail').querySelectorAll('[data-sol]').forEach(b=>b.onclick=()=>{const a=$('amount');a.value=b.dataset.sol;a.dataset.touched='1';refreshEurLabels();invalidate()})
+    refreshEurLabels()
+    loadSolEur()
     balances(address).then(m=>{
       if(!valid())return
       const t=m.get(s.mint)
