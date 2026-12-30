@@ -273,7 +273,8 @@ function marker(g,x,y,dir,color,label){
   if(ly>chartState.Hh-chartState.padB-30)ly=by-s*15
   if(ly<chartState.padT-14)ly=by-s*15
   const w=g.measureText(label).width+10
-  const lx=Math.max(w/2+2,Math.min(chartState.W-chartState.padR-w/2-2,x))
+  let lx=Math.max(w/2+2,Math.min(chartState.W-chartState.padR-w/2-2,x))
+  if(dir==='up'&&ly>y)lx=Math.min(chartState.W-chartState.padR-w/2-2,x+w/2+12)
   g.fillStyle=color;roundRect(g,lx-w/2,ly-7,w,14,7);g.fill()
   g.fillStyle='#07120d';g.fillText(label,lx,ly+.5)
   g.restore()
