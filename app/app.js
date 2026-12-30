@@ -34,7 +34,7 @@ function chart(points,large=false){
 function market(s){
   const tick=markets.get(s.mint)
   const d=tick && now()-tick.time<50?tick:s.dex
-  return {...d,liquidity_usd:Number(d.liquidity_usd)||s.liquidity||null,pair_created:d.pair_created||s.dex.pair_created}
+  return {...d,liquidity_usd:d.liquidity_usd!=null&&d.liquidity_usd!==''&&Number.isFinite(Number(d.liquidity_usd))&&Number(d.liquidity_usd)>=0?Number(d.liquidity_usd):null,pair_created:d.pair_created||s.dex.pair_created}
 }
 function change(s){
   const price=market(s).price_usd??s.sparkline.at(-1)
@@ -46,7 +46,7 @@ function checkRow(label,value,ok){
 }
 function checks(s){
   const d=market(s),liq=d.liquidity_usd,t=s.created||d.pair_created/1000,c=change(s)
-  return checkRow('Liquidität',liq?usd(liq):'unbekannt',liq?liq>=5000:null)
+  return checkRow('Liquidität',liq!=null?usd(liq):'unbekannt',liq!=null?liq>=5000:null)
     +checkRow('Pool-Alter',age(t),t?now()-t>=180&&now()-t<=420:null)
     +checkRow('Kurs seit Signal',c==null?'unbekannt':percent(c),c==null?null:c<=50&&c>=0)
 }
@@ -72,7 +72,7 @@ function card(s,big=false){
   <div class="row price"><div class="grow"><small>${d.price_usd==null?'Letzter Signalpreis':d.time?'Live-Preis':'Preis bei Aktualisierung'}</small><strong>${coinPrice(price)}</strong></div>
   ${c==null?'':`<span class="delta ${c<0?'down':'up'}">${percent(c)}<small>seit Einstieg</small></span>`}</div>
   ${chart(s.sparkline,big)}
-  <div class="values">${field('Market Cap',usd(d.market_cap))}${field('Liquidität',d.liquidity_usd?usd(d.liquidity_usd):'unbekannt')}${field('Papier-PnL',pnl(s.paper_pnl))}
+  <div class="values">${field('Market Cap',usd(d.market_cap))}${field('Liquidität',d.liquidity_usd!=null?usd(d.liquidity_usd):'unbekannt')}${field('Papier-PnL',pnl(s.paper_pnl))}
   ${field('Einstieg',coinPrice(s.entry_price))}${field('Stop',coinPrice(s.suggested_stop))}${field('TP',coinPrice(s.suggested_tp))}</div>
   <small>${esc(s.strategy)} · ${s.source==="paper"?"Vorwärtstest":esc(s.hinweis)} ${s.status==='geschlossen'?'· '+esc(s.reason):''}</small>
   <div class="warning">${warning(s)}</div>
