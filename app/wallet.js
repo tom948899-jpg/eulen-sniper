@@ -24,7 +24,9 @@ const defaultSol=()=>{
   const price=solEur||FALLBACK_SOL_EUR
   return (Math.round(DEFAULT_EUR/price*10000)/10000).toFixed(4)
 }
-if(usesDefaultEur())settings.amount=defaultSol()
+// Merken: nach dem Umrechnen ist settings.amount nicht mehr 0,05, der Standard soll aber weiter live nachgefuehrt werden.
+let defaultEurActive=usesDefaultEur()
+if(defaultEurActive)settings.amount=defaultSol()
 function eurText(sol){
   const v=Number(String(sol).trim().replace(',','.'))
   if(!Number.isFinite(v)||v<=0)return ''
@@ -38,7 +40,7 @@ function refreshEurLabels(){
     el.textContent=input?eurText(input.value):''
   })
   document.querySelectorAll('[data-default-eur]').forEach(el=>{
-    el.textContent=usesDefaultEur()?'Standard: etwa '+DEFAULT_EUR+' € pro Kauf'+(solEur?' ('+defaultSol().replace('.',',')+' SOL)':''):''
+    el.textContent=defaultEurActive?'Standard: etwa '+DEFAULT_EUR+' € pro Kauf'+(solEur?' ('+defaultSol().replace('.',',')+' SOL)':''):''
   })
 }
 async function loadSolEur(){
@@ -53,10 +55,10 @@ async function loadSolEur(){
       const v=pick(await api(url,undefined,6000))
       if(Number.isFinite(v)&&v>1&&v<100000){
         solEur=v;solEurAt=Date.now()
-        if(usesDefaultEur())settings.amount=defaultSol()
+        if(defaultEurActive)settings.amount=defaultSol()
         if(typeof document.querySelectorAll!=='function'){refreshEurLabels();return solEur}
         document.querySelectorAll('input#amount').forEach(input=>{
-          if(usesDefaultEur()&&input.dataset.touched!=='1')input.value=settings.amount
+          if(defaultEurActive&&input.dataset.touched!=='1')input.value=settings.amount
         })
         refreshEurLabels()
         return solEur
@@ -208,10 +210,11 @@ function walletView(){
       const url=$('rpc').value.trim()
       if(url&&new URL(url).protocol!=='https:')throw Error('HTTPS erforderlich')
       const amount=unitsRaw(lamports($('amount').value))
-      const custom=usesDefaultEur()?$('amount').dataset.touched==='1'&&Number(amount)!==Number(defaultSol()):true
+      const custom=defaultEurActive?$('amount').dataset.touched==='1'&&Number(amount)!==Number(defaultSol()):true
       const next={amount,slip:+$('slip').value,rpc:url,customAmount:custom,eurDefault:!custom}
       localStorage.setItem('eulen-settings',JSON.stringify(next))
       settings=next
+      defaultEurActive=!next.customAmount
       $('saved').textContent='Gespeichert'
     }catch(e){$('saved').textContent=e.message}
   }
