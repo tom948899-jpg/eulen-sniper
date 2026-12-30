@@ -2,15 +2,16 @@
 <html lang="de"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090c12"><meta name="referrer" content="no-referrer">
-<title>Eulen Sniper · Solana</title><link rel="stylesheet" href="app.css">
-<script defer src="vendor/solana-web3.iife.min.js"></script><script defer src="app.js?v=20261230-rpc"></script><script defer src="wallet.js?v=20261230-rpc"></script>
+<title>Eulen Sniper · Solana</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="history.css?v=20261230-hist">
+<script defer src="vendor/solana-web3.iife.min.js"></script><script defer src="app.js?v=20261230-rpc"></script><script defer src="history.js?v=20261230-hist"></script><script defer src="wallet.js?v=20261230-rpc"></script>
 </head><body>
 <header><svg width="40" height="42" viewBox="0 0 42 44" aria-hidden="true"><path fill="#75f2c0" d="M2 3 14 9Q21 6 28 9L40 3 38 24Q35 35 21 41Q7 35 4 24Z"/><path fill="#091318" d="M6 12Q18 13 21 21Q24 13 36 12Q36 28 24 26L21 32 18 26Q6 28 6 12"/><g fill="#75f2c0"><circle cx="14" cy="20" r="3"/><circle cx="28" cy="20" r="3"/></g></svg>
 <div class="grow"><strong>Eulen Sniper</strong><small id="stamp">Papier · Aktualisiere …</small></div>
 <button id="connect" data-tab="2">Verbinden</button></header>
-<main><div id="notice" role="status"></div><section id="feed"><div class="grid" aria-label="Signale werden geladen"><div class="skeleton"></div><div class="skeleton"></div></div></section><section id="coins" hidden></section><section id="wallet" hidden></section></main>
+<main><div id="notice" role="status"></div><section id="feed"><div class="grid" aria-label="Signale werden geladen"><div class="skeleton"></div><div class="skeleton"></div></div></section><section id="history" hidden></section><section id="coins" hidden></section><section id="wallet" hidden></section></main>
 <nav>
 <button data-tab="0" class="active"><svg><path d="M2 13h5l3-9 4 16 3-10 2 3h3"/></svg>Signale</button>
+<button data-tab="3"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M8 15V9M12 17V6M16 13V8M20 15v-4"/></svg>Historie</button>
 <button data-tab="1"><svg><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0"/></svg>Meine Coins</button>
 <button data-tab="2"><svg><path d="M20 9V6H5a2 2 0 0 1 0-4h12v4M3 4v14q0 2 2 2h15v-5M21 10h-6v5h6z"/></svg>Wallet</button></nav>
 <dialog id="sheet"><button id="close" aria-label="Schließen">×</button><div id="detail"></div></dialog>
