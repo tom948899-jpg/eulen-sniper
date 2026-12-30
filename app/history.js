@@ -1,4 +1,4 @@
-'use strict'
+;'use strict'
 /* Historie: Highlights, Statistik und Kerzen-Charts der Papier-Trades (history.json). Nur Anzeige. */
 (()=>{
 const H={data:null,error:'',loading:null,strategy:'k_early',filter:'alle',sort:'neu',current:null,sig:''}
@@ -333,3 +333,4 @@ document.addEventListener('click',e=>{
 loadHistory()
 setInterval(loadHistory,60000)
 })()
+;
