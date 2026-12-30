@@ -118,3 +118,11 @@ nav button{font-size:11.5px}
 .tname{flex-wrap:wrap;row-gap:3px}
 .tname b{flex:0 1 auto;max-width:100%}
 .trow .avatar{width:40px;height:40px}
+
+.chartnote{font-size:11px;line-height:1.45;color:var(--sub);margin:-4px 2px 12px}
+.chartnote .chartnote{margin:0}
+.chartnote b{font-weight:600;color:#d5dced}
+.percentnote{margin-top:-8px}
+.tbanner .netlabel{text-transform:none;letter-spacing:0;font-size:10px;margin-top:3px}
+.ctip{z-index:2;line-height:1.4;white-space:normal;max-width:calc(100% - 8px);box-sizing:border-box}
+.tl span{white-space:nowrap}

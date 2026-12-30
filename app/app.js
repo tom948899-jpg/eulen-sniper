@@ -20,7 +20,7 @@ function coinPrice(x){
   if(!(x>0 && x<.01))return usd(x)
   const [digits,exp]=Number(x).toExponential(3).split('e')
   const zeros=-Number(exp)-1
-  if(!zeros)return usd(Number(x.toPrecision(4)))
+  if(Number(exp)>=-2)return usd(Number(x.toPrecision(4)))
   return '0,0'+String(zeros).replace(/./g,n=>'₀₁₂₃₄₅₆₇₈₉'[n])+digits.replace('.','').replace(/0+$/,'')+' $'
 }
 let chartId=0
