@@ -1,8 +1,13 @@
 'use strict'
 const SOL='So11111111111111111111111111111111111111112'
 const JUP='https://lite-api.jup.ag/swap/v1/'
-const MAIN='https://solana-rpc.publicnode.com'
-const FALLBACK_RPC='https://api.mainnet-beta.solana.com'
+const MAIN='https://solana.rpc.sentio.xyz'
+const FALLBACK_RPC='https://xrpc.sh/rpc/solana'
+const PUBLICNODE='https://solana-rpc.publicnode.com'
+const OFFICIAL_RPC='https://api.mainnet-beta.solana.com'
+const TOKEN_RPCS=[MAIN,FALLBACK_RPC]
+const RPCS=[PUBLICNODE,MAIN,FALLBACK_RPC,'https://solana-rpc.blockreq.com/v1/rpc/public','https://solana.api.pocket.network/',OFFICIAL_RPC]
+const rpcCooldown=new Map()
 const programs=['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA','TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb']
 function stored(key,fallback){
   try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}
@@ -21,25 +26,88 @@ function lamports(input){
   return n
 }
 async function rpc(method,...params){
-  const urls=settings.rpc?[settings.rpc]:[MAIN,FALLBACK_RPC]
+  const sending=method==='sendTransaction'
+  let urls=settings.rpc?[settings.rpc]:method==='getTokenAccountsByOwner'?[...TOKEN_RPCS]:
+    sending?[PUBLICNODE,OFFICIAL_RPC,MAIN,FALLBACK_RPC,...RPCS.slice(3,5)]:[...RPCS]
+  if(!settings.rpc&&!sending){
+    const time=Date.now()
+    const healthy=urls.filter(u=>(rpcCooldown.get(method+'|'+u)||0)<=time)
+    const cooling=urls.filter(u=>(rpcCooldown.get(method+'|'+u)||0)>time)
+    urls=method==='getTokenAccountsByOwner'&&healthy.length?healthy:[...healthy,...cooling]
+  }
   let last
   for(const url of urls){
     try{
-      const r=await api(url,{jsonrpc:'2.0',id:1,method,params})
+      const body={jsonrpc:'2.0',id:1,method,params}
+      const r=sending?await api(url,body):await api(url,body,6000)
       if(r.error)throw Error(r.error.message)
+      if(!Object.prototype.hasOwnProperty.call(r,'result'))throw Error('Ungültige RPC-Antwort')
+      if(method==='getTokenAccountsByOwner'){
+        if(!Array.isArray(r.result?.value)||r.result.value.some(item=>{
+          const info=item?.account?.data?.parsed?.info
+          return !info?.mint||!/^\d+$/.test(String(info.tokenAmount?.amount))||!Number.isInteger(info.tokenAmount?.decimals)
+        }))throw Error('Ungültige Bestandsdaten')
+      }
+      rpcCooldown.delete(method+'|'+url)
       return r.result
-    }catch(e){last=e}
+    }catch(e){
+      last=e
+      if(!sending)rpcCooldown.set(method+'|'+url,Date.now()+60000)
+    }
   }
   throw last
 }
+function addBalance(map,mint,amount,decimals){
+  map.set(mint,{amount:(map.get(mint)?.amount||0n)+BigInt(amount),decimals})
+}
 async function balances(address){
-  const list=await Promise.all(programs.map(programId=>rpc('getTokenAccountsByOwner',address,{programId},{encoding:'jsonParsed'})))
   const map=new Map()
-  for(const {value} of list)for(const item of value){
-    const {mint,tokenAmount:t}=item.account.data.parsed.info
-    map.set(mint,{amount:(map.get(mint)?.amount||0n)+BigInt(t.amount),decimals:t.decimals})
+  try{
+    const list=await Promise.all(programs.map(programId=>rpc('getTokenAccountsByOwner',address,{programId},{encoding:'jsonParsed'})))
+    for(const {value} of list)for(const item of value){
+      const {mint,tokenAmount:t}=item.account.data.parsed.info
+      addBalance(map,mint,t.amount,t.decimals)
+    }
+    return map
+  }catch(e){
+    if(settings.rpc)throw e
+    for(const host of ['https://lite-api.jup.ag','https://api.jup.ag']){
+      try{
+        const d=await api(host+'/ultra/v1/holdings/'+encodeURIComponent(address),undefined,6000)
+        if(!d?.tokens||typeof d.tokens!=='object'||Array.isArray(d.tokens))throw Error('Ungültige Bestandsdaten')
+        const fallback=new Map()
+        for(const [mint,accounts] of Object.entries(d.tokens)){
+          if(!Array.isArray(accounts))throw Error('Ungültige Bestandsdaten')
+          for(const t of accounts){
+            if(!programs.includes(t.programId))continue
+            if(!/^\d+$/.test(String(t.amount))||!Number.isInteger(t.decimals))throw Error('Ungültige Bestandsdaten')
+            addBalance(fallback,mint,t.amount,t.decimals)
+          }
+        }
+        return fallback
+      }catch{}
+    }
+    // Retry the previous providers only if all current alternatives fail.
+    try{
+      const list=[]
+      for(const url of [PUBLICNODE,OFFICIAL_RPC]){
+        try{
+          list.push(...await Promise.all(programs.map(async programId=>{
+            const r=await api(url,{jsonrpc:'2.0',id:1,method:'getTokenAccountsByOwner',params:[address,{programId},{encoding:'jsonParsed'}]},6000)
+            if(r.error||!Array.isArray(r.result?.value))throw Error('Bestände nicht verfügbar')
+            const entries=r.result.value.map(item=>item.account.data.parsed.info)
+            for(const info of entries){
+              if(!info?.mint||!/^\d+$/.test(String(info.tokenAmount?.amount))||!Number.isInteger(info.tokenAmount?.decimals))throw Error('Ungültige Bestandsdaten')
+            }
+            return entries
+          })))
+          for(const entries of list)for(const info of entries)addBalance(map,info.mint,info.tokenAmount.amount,info.tokenAmount.decimals)
+          return map
+        }catch{list.length=0}
+      }
+    }catch{}
+    throw e
   }
-  return map
 }
 function reset(){
   session++

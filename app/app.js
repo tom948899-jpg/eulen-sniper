@@ -11,8 +11,8 @@ const berlin=t=>new Date(t*1000).toLocaleString('de-DE',{timeZone:'Europe/Berlin
 const field=(key,value)=>`<div><small>${key}</small>${value}</div>`
 const link=(url,title)=>`<a target="_blank" rel="noopener noreferrer" href="${esc(url)}">${title} ↗</a>`
 let data,tab=0,filter,manualFilter=false,selected,markets=new Map(),fetchError='',tickError=''
-async function api(url,body){
-  const res=await fetch(url,{signal:AbortSignal.timeout(10000),...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
+async function api(url,body,timeout=10000){
+  const res=await fetch(url,{signal:AbortSignal.timeout(timeout),...(body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})})
   if(!res.ok)throw Error('Dienst nicht erreichbar (HTTP '+res.status+')')
   return res.json()
 }
@@ -119,23 +119,69 @@ async function load(){
   }
   setTimeout(load,30000)
 }
+const priceCooldown=new Map()
+function recordTick(mint,next,changes){
+  const old=markets.get(mint)?.price_usd
+  if(old&&next.price_usd&&old!==next.price_usd)changes.set(mint,next.price_usd>old?'--mint':'--red')
+  markets.set(mint,next)
+}
+async function fallbackPrices(mints,changes){
+  const ids=mints.join(',')
+  const sources=[
+    {name:'jup-lite',url:'https://lite-api.jup.ag/price/v3?ids='+ids,parse:d=>{
+      if(!d||typeof d!=='object'||Array.isArray(d)||d.code||d.error)throw Error('Ungültige Kursdaten')
+      return mints.filter(m=>d[m]).map(m=>({mint:m,price:d[m].usdPrice,liquidity:d[m].liquidity}))
+    }},
+    {name:'jup',url:'https://api.jup.ag/price/v3?ids='+ids,parse:d=>{
+      if(!d||typeof d!=='object'||Array.isArray(d)||d.code||d.error)throw Error('Ungültige Kursdaten')
+      return mints.filter(m=>d[m]).map(m=>({mint:m,price:d[m].usdPrice,liquidity:d[m].liquidity}))
+    }},
+    {name:'gecko',url:'https://api.geckoterminal.com/api/v2/networks/solana/tokens/multi/'+ids,parse:d=>{
+      if(!Array.isArray(d?.data))throw Error('Ungültige Kursdaten')
+      return d.data.map(t=>({mint:t.attributes.address,price:t.attributes.price_usd,liquidity:t.attributes.total_reserve_in_usd,cap:t.attributes.market_cap_usd||t.attributes.fdv_usd})).filter(t=>mints.includes(t.mint))
+    }}
+  ]
+  const available=sources.filter(s=>(priceCooldown.get(s.name)||0)<=Date.now())
+  const order=[...available,...sources.filter(s=>!available.includes(s))]
+  for(const source of order){
+    try{
+      const rows=source.parse(await api(source.url,undefined,6000))
+      const signals=new Map((data?.signals||[]).map(s=>[s.mint,s]))
+      for(const row of rows){
+        const previous=markets.get(row.mint)||signals.get(row.mint)?.dex||{}
+        const price=Number(row.price)
+        recordTick(row.mint,{...previous,time:now(),price_usd:Number.isFinite(price)&&price>0?price:previous.price_usd??null,
+          market_cap:row.cap??previous.market_cap??null,liquidity_usd:row.liquidity??null},changes)
+      }
+      priceCooldown.delete(source.name)
+      return true
+    }catch{priceCooldown.set(source.name,Date.now()+30000)}
+  }
+  return false
+}
 async function ticks(){
   const mints=[...new Set((data?.signals||[]).map(s=>s.mint))]
   const changes=new Map()
   tickError=''
+  let dexFailed=false
   for(let i=0;i<mints.length;i+=30){
+    const batch=mints.slice(i,i+30)
     try{
-      const {pairs}=await api('https://api.dexscreener.com/latest/dex/tokens/'+mints.slice(i,i+30).join(','))
+      if(dexFailed)throw Error('DexScreener nicht erreichbar')
+      const response=await api('https://api.dexscreener.com/latest/dex/tokens/'+batch.join(','))
+      if(!response||!Object.prototype.hasOwnProperty.call(response,'pairs')||(response.pairs!=null&&!Array.isArray(response.pairs)))throw Error('Ungültige Kursdaten')
+      const {pairs}=response
       const seen=new Set()
       for(const p of (pairs||[]).filter(p=>p.chainId==='solana').sort((a,b)=>(b.liquidity?.usd||0)-(a.liquidity?.usd||0))){
         const mint=p.baseToken.address,price=Number(p.priceUsd)
         if(seen.has(mint)||!price)continue
         seen.add(mint)
-        const old=markets.get(mint)?.price_usd
-        if(old&&old!==price)changes.set(mint,price>old?'--mint':'--red')
-        markets.set(mint,{time:now(),price_usd:price,market_cap:p.marketCap||p.fdv,liquidity_usd:p.liquidity?.usd,image:p.info?.imageUrl,pair_created:p.pairCreatedAt,dex_url:p.url})
+        recordTick(mint,{time:now(),price_usd:price,market_cap:p.marketCap||p.fdv,liquidity_usd:p.liquidity?.usd,image:p.info?.imageUrl,pair_created:p.pairCreatedAt,dex_url:p.url},changes)
       }
-    }catch{tickError='Live-Preise nicht erreichbar'}
+    }catch{
+      dexFailed=true
+      if(!await fallbackPrices(batch,changes))tickError='Live-Preise nicht erreichbar'
+    }
   }
   render()
   if(selected&&$('sheet').open){$('overview').innerHTML=card(selected,true);$('marketChecks').innerHTML=checks(selected)}
