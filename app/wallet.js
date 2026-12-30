@@ -12,7 +12,58 @@ const programs=['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA','TokenzQdBNbLqP5VE
 function stored(key,fallback){
   try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}
 }
+// Standard-Einsatz 30.12.2026 (Tom): etwa 40 EUR statt 0,05 SOL. Der SOL-Betrag wird live aus dem
+// SOL/EUR-Kurs berechnet, bis Tom selbst einen Betrag speichert (settings.customAmount).
+const DEFAULT_EUR=40
+const FALLBACK_SOL_EUR=55
+let solEur=null,solEurAt=0
 let settings=stored('eulen-settings',{amount:.05,slip:3,rpc:''})
+if(!settings||typeof settings!=='object')settings={amount:.05,slip:3,rpc:''}
+const usesDefaultEur=()=>!settings.customAmount
+const defaultSol=()=>{
+  const price=solEur||FALLBACK_SOL_EUR
+  return (Math.round(DEFAULT_EUR/price*10000)/10000).toFixed(4)
+}
+if(usesDefaultEur())settings.amount=defaultSol()
+function eurText(sol){
+  const v=Number(String(sol).trim().replace(',','.'))
+  if(!Number.isFinite(v)||v<=0)return ''
+  if(!solEur)return 'EUR-Wert wird geladen'
+  return 'ca. '+(v*solEur).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' EUR, 1 SOL = '+solEur.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' EUR'
+}
+function refreshEurLabels(){
+  document.querySelectorAll('[data-eur]').forEach(el=>{
+    const input=document.getElementById(el.dataset.eur)
+    el.textContent=input?eurText(input.value):''
+  })
+  document.querySelectorAll('[data-default-eur]').forEach(el=>{
+    el.textContent=usesDefaultEur()?'Standard: etwa '+DEFAULT_EUR+' EUR pro Kauf'+(solEur?' ('+defaultSol().replace('.',',')+' SOL)':''):''
+  })
+}
+async function loadSolEur(){
+  if(solEur&&Date.now()-solEurAt<300000)return solEur
+  const sources=[
+    ['https://api.coinbase.com/v2/prices/SOL-EUR/spot',d=>Number(d?.data?.amount)],
+    ['https://api.kraken.com/0/public/Ticker?pair=SOLEUR',d=>Number(d?.result?.SOLEUR?.c?.[0])],
+    ['https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=eur',d=>Number(d?.solana?.eur)],
+  ]
+  for(const [url,pick] of sources){
+    try{
+      const v=pick(await api(url,undefined,6000))
+      if(Number.isFinite(v)&&v>1&&v<100000){
+        solEur=v;solEurAt=Date.now()
+        if(usesDefaultEur())settings.amount=defaultSol()
+        document.querySelectorAll('input#amount').forEach(input=>{
+          if(usesDefaultEur()&&input.dataset.touched!=='1')input.value=settings.amount
+        })
+        refreshEurLabels()
+        return solEur
+      }
+    }catch{}
+  }
+  refreshEurLabels()
+  return solEur
+}
 let provider,owner='',session=0,busy=false
 const trades=()=>stored('eulen-'+owner,[])
 const spent=mint=>trades().filter(t=>t.mint===mint).reduce((a,t)=>a+BigInt(t.lamports),0n)
