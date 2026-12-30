@@ -1,6 +1,6 @@
 ;'use strict'
 /* Historie: Highlights, Statistik und Kerzen-Charts der Papier-Trades (history.json). Nur Anzeige. */
-(()=>{
+void function(){
 const H={data:null,error:'',loading:null,strategy:'k_early',filter:'alle',sort:'neu',current:null,sig:''}
 const REASON_ICON={stop:'▼',trail:'◆',zeit:'◷',datenende:'●'}
 const pctTxt=x=>x==null?'–':fmt(x,{maximumFractionDigits:x>=1000?0:1,signDisplay:'exceptZero'})+' %'
@@ -245,7 +245,8 @@ function drawCandles(t){
     if(t.partial)diamond(g,X(idx(t.partial.t)),Y(t.partial.price))
     if(exitShown>0)marker(g,X(iOut),Y(exitShown),'down',t.open?'#c3b2ff':t.pnl>=0?'#63f5bc':'#ff899d',t.open?'OFFEN':t.pnl>=0?'EXIT +':'EXIT −')
   }
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){paint(1);return}
+  paint(1)  // sofort fertig zeichnen, damit der Chart auch ohne Animationsframes sichtbar ist
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
   const start=performance.now()
   const frame=now=>{
     if(chartState?.t!==t)return
@@ -332,5 +333,5 @@ document.addEventListener('click',e=>{
 })
 loadHistory()
 setInterval(loadHistory,60000)
-})()
+}()
 ;
