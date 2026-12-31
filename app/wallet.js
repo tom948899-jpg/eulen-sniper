@@ -12,9 +12,11 @@ const programs=['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA','TokenzQdBNbLqP5VE
 function stored(key,fallback){
   try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}
 }
-// Standard-Einsatz 30.12.2026 (Tom): etwa 40 € statt 0,05 SOL. Der SOL-Betrag wird live aus dem
+// Standard-Einsatz 31.12.2026 (Tom: "25 pro Trade bis 40"): etwa 25 € statt vorher 40 €. Der SOL-Betrag wird live aus dem
 // SOL/EUR-Kurs berechnet, bis Tom selbst einen Betrag speichert (settings.customAmount).
-const DEFAULT_EUR=40
+const DEFAULT_EUR=25
+const PRESET_EUR=[25,30,40]
+const MAX_PRESET_EUR=40
 const FALLBACK_SOL_EUR=55
 let solEur=null,solEurAt=0
 let settings=stored('eulen-settings',{amount:.05,slip:3,rpc:''})
@@ -27,6 +29,27 @@ const defaultSol=()=>{
 // Merken: nach dem Umrechnen ist settings.amount nicht mehr 0,05, der Standard soll aber weiter live nachgefuehrt werden.
 let defaultEurActive=usesDefaultEur()
 if(defaultEurActive)settings.amount=defaultSol()
+const eurToSol=eur=>{
+  const price=solEur||FALLBACK_SOL_EUR
+  return (Math.round(eur/price*10000)/10000).toFixed(4)
+}
+// Schnellwahl 25 / 30 / 40 € (40 € ist die hoechste Voreinstellung). Betrifft nur das Eingabefeld dieses Kaufs.
+function presetButtons(){
+  return '<small>Schnellwahl · Euro</small><div class="row choices presets">'+PRESET_EUR.filter(e=>e<=MAX_PRESET_EUR).map(e=>
+    '<button type="button" data-eur-preset="'+e+'">'+e+' €</button>').join('')+'</div>'
+}
+function bindPresets(root,invalidate){
+  if(!root||typeof root.querySelectorAll!=='function')return
+  root.querySelectorAll('[data-eur-preset]').forEach(b=>b.onclick=()=>{
+    const a=$('amount')
+    if(!a)return
+    a.value=eurToSol(Number(b.dataset.eurPreset))
+    a.dataset.touched='1'
+    a.dataset.presetEur=b.dataset.eurPreset
+    refreshEurLabels()
+    if(invalidate)invalidate()
+  })
+}
 function eurText(sol){
   const v=Number(String(sol).trim().replace(',','.'))
   if(!Number.isFinite(v)||v<=0)return ''
@@ -177,6 +200,7 @@ const providers=()=>({Phantom:window.phantom?.solana||window.solana,Solflare:win
 function preferences(){
   return `<label>Standard-Einsatz in SOL<input id="amount" inputmode="decimal" value="${esc(settings.amount)}"></label>
   <small data-eur="amount">${esc(eurText(settings.amount))}</small><small data-default-eur></small>
+  ${presetButtons()}
   <label>Slippage<select id="slip">${[1,3,5,10].map(n=>`<option value="${n}" ${n===settings.slip?'selected':''}>${n} %</option>`).join('')}</select></label>`
 }
 function walletView(){
@@ -204,6 +228,7 @@ function walletView(){
   const amountInput=$('amount')
   if(amountInput)amountInput.oninput=()=>{amountInput.dataset.touched='1';refreshEurLabels()}
   refreshEurLabels()
+  bindPresets($('wallet'))
   loadSolEur()
   $('save').onclick=()=>{
     try{
@@ -284,11 +309,12 @@ async function openCoin(s,focusBuy=false){
   $('detail').innerHTML=`<div id="overview">${card(s,true)}</div>
   <h3>Sicherheitscheck</h3><div id="marketChecks">${checks(s)}</div>
   <div id="check">${authorities()}</div><small id="rpcState">Prüfe Mint …</small>
-  <small>Richtwerte · Pool 3–7 Min. · Liquidität ab 5.000 $ · Kurs 0 bis +50 %</small>
+  <small>Richtwerte · k_early v2 · Pool 3–7 Min. · Liquidität ab 10.000 $ · Kurs +20 % bis +100 %</small>
   <p class="warning">Stop und TP sind Hinweise. Keine automatischen Verkäufe.</p>
   <h3 id="orderTitle">Kaufen</h3>
   ${address?`<div id="orderSettings"><label>Einsatz in SOL<input id="amount" inputmode="decimal" value="${esc(settings.amount)}"></label>
   <small data-eur="amount">${esc(eurText(settings.amount))}</small><small data-default-eur></small>
+  ${presetButtons()}
   <input type="hidden" id="slip" value="${esc(settings.slip)}">
   <small>Slippage</small><div class="row choices">${[1,3,5,10].map(n=>`<button data-slip="${n}" aria-pressed="${n===settings.slip}">${n} %</button>`).join('')}</div>
   <small>Schnellwahl · SOL</small>
@@ -316,6 +342,7 @@ async function openCoin(s,focusBuy=false){
     })
     $('detail').querySelectorAll('[data-sol]').forEach(b=>b.onclick=()=>{const a=$('amount');a.value=b.dataset.sol;a.dataset.touched='1';refreshEurLabels();invalidate()})
     refreshEurLabels()
+    bindPresets($('detail'),invalidate)
     loadSolEur()
     balances(address).then(m=>{
       if(!valid())return
