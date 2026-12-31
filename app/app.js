@@ -74,7 +74,7 @@ function card(s,big=false){
   ${chart(s.sparkline,big)}
   <div class="values">${field('Market Cap',usd(d.market_cap))}${field('Liquidität',d.liquidity_usd!=null?usd(d.liquidity_usd):'unbekannt')}${field('Papier-PnL',pnl(s.paper_pnl))}
   ${field('Einstieg',coinPrice(s.entry_price))}${field('Stop',coinPrice(s.suggested_stop))}${field('TP',coinPrice(s.suggested_tp))}</div>
-  <small>${esc(s.strategy)} · ${s.source==="paper"?"Vorwärtstest":esc(s.hinweis)} ${s.status==='geschlossen'?'· '+esc(s.reason):''}</small>
+  <small>${esc(s.strategy)} · ${s.source==="paper"?"Vorwärtstest":esc(s.hinweis)}${s.safety_warning?' · ⚠ '+esc(s.safety_warning):''} ${s.status==='geschlossen'?'· '+esc(s.reason):''}</small>
   <div class="warning">${warning(s)}</div>
   <div class="links"><button data-copy="${esc(s.mint)}" aria-label="Mint kopieren">⧉ ${short(esc(s.mint))}</button>${link(url,'DexScreener')}${link('https://solscan.io/token/'+s.mint,'Solscan')}</div>
   ${big?`<small>${esc(s.mint)}</small>${s.t_in?`<p>Signal ${berlin(s.t_in)} · Zeitlimit ${berlin(s.hold_until)} Uhr (Berlin)<br>Hoch ${coinPrice(s.peak_price)} · TP für ${fmt(100*(data?.quellen.find(q=>q.strategy===s.strategy)?.rules.tp_frac??.5))} %</p>`:''}`:`<div class="actions"><button class="buy" data-buy data-open="${esc(s.id)}">Kaufen</button><button data-open="${esc(s.id)}">Details</button></div>`}`
